@@ -342,6 +342,7 @@ def from_arrays(
         update_with_error(molinit, processed)
         extern = bool(len(molinit["geom_hints"]))
 
+    nat = None
     if domain == "qm" or (domain == "efp" and geom is not None) or domain == "qmvz":
         if domain == "qmvz":
             processed = validate_and_fill_unsettled_geometry(geom_unsettled=geom_unsettled, variables=variables)
@@ -391,6 +392,13 @@ def from_arrays(
         del molinit["fragment_multiplicities"]
         update_with_error(molinit, processed)
 
+        if "connectivity" in molinit:
+            for at1, at2, _ in molinit["connectivity"]:
+                if at1 >= nat:
+                    raise ValidationError("""Connectivity first atom should be int [0, nat): {}""".format(at1))
+                if at2 >= nat:
+                    raise ValidationError("""Connectivity second atom should be int [0, nat): {}""".format(at2))
+
     extern = domain == "efp"
 
     processed = validate_and_fill_frame(
@@ -416,6 +424,7 @@ def validate_and_fill_units(
     provenance=None,
     connectivity=None,
     always_return_iutau=False,
+    nat=None,
 ):
     molinit = {}
 
@@ -461,17 +470,26 @@ def validate_and_fill_units(
 
     if connectivity is not None:
         conn = []
+        seen_bonds = set()
         try:
             for at1, at2, bondorder in connectivity:
-                if not (float(at1)).is_integer() or at1 < 0:  # or at1 >= nat:
+                if not (float(at1)).is_integer() or at1 < 0 or (nat is not None and at1 >= nat):
                     raise ValidationError("""Connectivity first atom should be int [0, nat): {}""".format(at1))
-                if not (float(at2)).is_integer() or at2 < 0:  # or at2 >= nat:
+                if not (float(at2)).is_integer() or at2 < 0 or (nat is not None and at2 >= nat):
                     raise ValidationError("""Connectivity second atom should be int [0, nat): {}""".format(at2))
-                if bondorder < 0 or bondorder > 5:
+                if int(at1) == int(at2):
+                    raise ValidationError("""Connectivity cannot contain self-bond on atom {}""".format(int(at1)))
+                if not np.isfinite(bondorder) or bondorder < 0 or bondorder > 5:
                     raise ValidationError("""Connectivity bond order should be float [0, 5]: {}""".format(bondorder))
-                conn.append((int(min(at1, at2)), int(max(at1, at2)), float(bondorder)))
+                pair = (int(min(at1, at2)), int(max(at1, at2)))
+                if pair in seen_bonds:
+                    raise ValidationError("""Connectivity contains duplicate bond for atom pair: {}""".format(pair))
+                seen_bonds.add(pair)
+                conn.append((pair[0], pair[1], float(bondorder)))
             conn.sort(key=lambda tup: tup[0])
             molinit["connectivity"] = conn
+        except ValidationError:
+            raise
         except ValueError:
             raise ValidationError(
                 "Connectivity entry is not of form [(at1, at2, bondorder), ...]: {}".format(connectivity)

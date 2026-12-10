@@ -1102,3 +1102,33 @@ def test_molecule_verbose_368(Molecule, capsys, verbose):
     # check https://github.com/MolSSI/QCElemental/pull/379 sticks, regardless of verbose
     assert "fm: [3, 1, 2]" not in captured.out
     assert "Inconsistent or unspecified chg/mult" in str(e.value)
+
+
+@pytest.mark.parametrize(
+    "kwargs",
+    [
+        pytest.param(dict(symbols=["H"], geometry=[0, 0, 0], fragments=[[2]]), id="fragment-oob"),
+        pytest.param(dict(symbols=["H", "H"], geometry=[0, 0, 0, 0, 0, 1], fragments=[[1, 2]]), id="fragment-shifted"),
+        pytest.param(dict(symbols=["H"], geometry=[0, 0, 0], fragments=[]), id="fragment-empty"),
+        pytest.param(dict(symbols=["H"], geometry=[0, 0, 0], connectivity=[(0, 2, 1.0)]), id="connectivity-oob"),
+        pytest.param(
+            dict(symbols=["H", "H"], geometry=[0, 0, 0, 0, 0, 1], connectivity=[(0, 0, 1.0)]),
+            id="connectivity-self-bond",
+        ),
+        pytest.param(
+            dict(symbols=["H", "H"], geometry=[0, 0, 0, 0, 0, 1], connectivity=[(0, 1, 1.0), (0, 1, 1.0)]),
+            id="connectivity-duplicate",
+        ),
+        pytest.param(
+            dict(symbols=["H", "H"], geometry=[0, 0, 0, 0, 0, 1], connectivity=[(0, 1, 1.0), (1, 0, 2.0)]),
+            id="connectivity-conflicting",
+        ),
+        pytest.param(
+            dict(symbols=["H", "H"], geometry=[0, 0, 0, 0, 0, 1], connectivity=[(0, 1, float("nan"))]),
+            id="connectivity-nan-bond-order",
+        ),
+    ],
+)
+def test_molecule_invalid_topology_rejected(kwargs):
+    with pytest.raises(qcel.ValidationError):
+        qcel.models.Molecule(**kwargs)

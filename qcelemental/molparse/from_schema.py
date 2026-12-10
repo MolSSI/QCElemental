@@ -143,12 +143,14 @@ def contiguize_from_fragment_pattern(
 
     """
 
+    if len(frag_pattern) == 0:
+        raise ValidationError("""Fragmentation pattern cannot be empty: {}""".format(frag_pattern))
     vsplt = np.cumsum([len(fr) for fr in frag_pattern])
     nat = vsplt[-1]
     fragment_separators = vsplt[:-1]
 
     # Nothing to do for len =1 and ordered
-    if (len(fragment_separators) == 0) and np.all(np.diff(frag_pattern[0]) == 1):
+    if (len(fragment_separators) == 0) and np.array_equal(frag_pattern[0], np.arange(nat)):
         returns = {"fragment_separators": fragment_separators}
         if geom is not None:
             returns.update({"geom": geom.copy()})
