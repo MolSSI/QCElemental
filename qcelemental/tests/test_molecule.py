@@ -466,6 +466,53 @@ def test_molecule_errors_connectivity(Molecule, water_molecule_data):
         Molecule(**data)
 
 
+@pytest.mark.parametrize(
+    "bad_kwargs",
+    [
+        # issue #420 literal reproducers (single-atom fragment index out of bounds
+        # slips past the existing "dropped atoms" / "skips atoms" guards)
+        {"symbols": ["H"], "geometry": [0, 0, 0], "fragments": [[2]]},
+        {"symbols": ["H"], "geometry": [0, 0, 0], "connectivity": [(0, 2, 1.0)]},
+        {
+            "symbols": ["H", "H"],
+            "geometry": [0, 0, 0, 0, 0, 1],
+            "connectivity": [(0, 0, 1.0)],
+        },
+        {
+            "symbols": ["H", "H"],
+            "geometry": [0, 0, 0, 0, 0, 1],
+            "connectivity": [(0, 1, 1.0), (0, 1, 1.0)],
+        },
+        {
+            "symbols": ["H", "H"],
+            "geometry": [0, 0, 0, 0, 0, 1],
+            "connectivity": [(0, 1, 1.0), (0, 1, 2.0)],
+        },
+        {
+            "symbols": ["H", "H"],
+            "geometry": [0, 0, 0, 0, 0, 1],
+            "connectivity": [(1, 0, 1.0), (0, 1, 1.0)],
+        },
+    ],
+)
+def test_molecule_errors_topology(Molecule, bad_kwargs):
+    # invalid fragment/connectivity topology must be rejected in both v1 and v2 (issue #420)
+    with pytest.raises(Exception):
+        Molecule(**bad_kwargs)
+
+
+def test_molecule_valid_topology(Molecule):
+    # valid fragments/connectivity must still construct (issue #420)
+    mol = Molecule(
+        symbols=["H", "H"],
+        geometry=[0, 0, 0, 0, 0, 1],
+        fragments=[[0], [1]],
+        connectivity=[(0, 1, 1.0)],
+    )
+    assert mol.fragments == [[0], [1]]
+    assert mol.connectivity == [(0, 1, 1.0)]
+
+
 def test_molecule_errors_shape(Molecule, water_molecule_data):
     water_molecule = Molecule.from_data(water_molecule_data)
 

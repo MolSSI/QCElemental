@@ -454,6 +454,48 @@ class Molecule(ProtoModel):
             raise ValueError(f"Fragment Multiplicity must be positive: {v}")
         return v
 
+    @field_validator("fragments_")
+    @classmethod
+    def _fragments_must_be_in_bounds(cls, v, info):
+        if v is None:
+            return None
+        symbols = info.data.get("symbols")
+        if symbols is None:
+            return v
+        n = len(symbols)
+        for frag in v:
+            for idx in frag:
+                if idx < 0 or idx >= n:
+                    raise ValueError(f"Fragment indices must be in [0, {n}): {idx}")
+        return v
+
+    @field_validator("connectivity")
+    @classmethod
+    def _connectivity_must_be_valid(cls, v, info):
+        if v is None:
+            return None
+        symbols = info.data.get("symbols")
+        if symbols is None:
+            return v
+        n = len(symbols)
+        seen = set()
+        for a, b, order in v:
+            if a < 0 or a >= n or b < 0 or b >= n:
+                raise ValueError(
+                    f"Connectivity indices must be in [0, {n}): {(a, b, order)}"
+                )
+            if a == b:
+                raise ValueError(
+                    f"Connectivity must not contain self-bonds: {(a, b, order)}"
+                )
+            pair = (a, b) if a < b else (b, a)
+            if pair in seen:
+                raise ValueError(
+                    f"Connectivity must not contain duplicate bonds: {(a, b, order)}"
+                )
+            seen.add(pair)
+        return v
+
     @field_validator("molecular_multiplicity")
     @classmethod
     def _int_if_possible(cls, v):
