@@ -968,7 +968,7 @@ class Molecule(ProtoModel):
                 dtype = "numpy"
             elif isinstance(data, dict):
                 dtype = "dict"
-            elif isinstance(dtype, bytes):
+            elif isinstance(data, bytes):
                 dtype = "msgpack"
             else:
                 raise TypeError("Input type not understood, please supply the 'dtype' kwarg.")
